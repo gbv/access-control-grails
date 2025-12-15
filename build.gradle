@@ -117,7 +117,8 @@ dependencies {
     // This does not stay in lockstep with grails version
     developmentOnly "org.grails.plugins:spring-security-core:${grailsSpringSecurityVersion}"
 
-    developmentOnly("com.k_int.okapi:grails-okapi:${grailsOkapiVersion}")
+    developmentOnly "com.k_int.okapi:grails-okapi:${grailsOkapiVersion}"
+    developmentOnly "com.k_int.grails:web-toolkit-ce:${webToolkitVersion}"
 
     developmentOnly "org.postgresql:postgresql:${postgresVersion}"
     implementation ("org.grails.plugins:database-migration:${grailsMigrationPluginVersion}") {
