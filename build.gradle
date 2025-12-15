@@ -13,17 +13,18 @@ buildscript {
     }
 }
 
-group "com.k_int.accesscontrol"
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+}
 
-
-apply plugin: 'eclipse'
-apply plugin: 'idea'
-apply plugin: 'maven-publish'
 apply plugin: 'org.grails.grails-plugin'
-
-apply plugin: 'org.grails.plugins.views-json'
 apply plugin: 'com.k_int.gradle.plugin'
 apply plugin: 'com.k_int.gradle.conventional-git'
+
+group "com.k_int.accesscontrol"
 
 bootRun {
     ignoreExitValue true
@@ -105,7 +106,9 @@ dependencies {
 
     // --------------------------------- Custom Deps Below -----------------------------------//
     // Access Control stuff
-    implementation "com.k_int:access-control:${accessControlVersion}"
+
+    // Longer term, should probably only have the CORE be api, the rest implementation
+    api "com.k_int:access-control:${accessControlVersion}"
     compileOnly "org.projectlombok:lombok:${lombokVersion}"
     annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
