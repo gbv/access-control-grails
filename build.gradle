@@ -1,69 +1,171 @@
 buildscript {
     repositories {
-        maven { url "https://repo.grails.org/grails/core" }
+//    mavenLocal()
         mavenCentral()
+        maven { url "https://plugins.gradle.org/m2/" }
+        maven { url "https://repo.grails.org/grails/core" }
+        maven { url "https://maven.k-int.com/repository/releases" }
     }
     dependencies { // Not Published to Gradle Plugin Portal
-        classpath "org.grails:grails-gradle-plugin:6.2.4"
-        classpath "org.grails.plugins:hibernate5:8.1.0"
+        classpath "org.grails:grails-gradle-plugin:$grailsGradlePluginVersion"
+        classpath "org.grails.plugins:views-gradle:2.3.2"
+        classpath 'com.k_int.gradle:kint-gradle-plugin:2.2.1'
     }
 }
 
-plugins {
-    id "groovy"
-    id "war"
-    id "idea"
-    id "application"
-    id "eclipse"
+group "com.k_int.accesscontrol"
+
+
+apply plugin: 'eclipse'
+apply plugin: 'idea'
+apply plugin: 'maven-publish'
+apply plugin: 'org.grails.grails-plugin'
+
+apply plugin: 'org.grails.plugins.views-json'
+apply plugin: 'com.k_int.gradle.plugin'
+apply plugin: 'com.k_int.gradle.conventional-git'
+
+bootRun {
+    ignoreExitValue true
+    jvmArgs(
+      '-Dspring.output.ansi.enabled=always',
+      '-noverify',
+      '-XX:TieredStopAtLevel=1',
+      '-Xmx1024m')
+    sourceResources sourceSets.main
+    String springProfilesActive = 'spring.profiles.active'
+    systemProperty springProfilesActive, System.getProperty(springProfilesActive)
 }
 
-// Not Published to Gradle Plugin Portal
-apply plugin: "org.grails.grails-plugin"
-
-group = "com.k_int"
+sourceSets {
+    main {
+        resources {
+            srcDir 'src/migrations'
+        }
+    }
+}
 
 repositories {
+//	mavenLocal()
     mavenCentral()
-    maven { url "https://repo.grails.org/grails/core/" }
+    maven { url "https://repo.grails.org/grails/core" }
+    maven { url "https://repo.grails.org/grails/plugins" }
+    maven { url "https://maven.k-int.com/repository/releases" }
 }
 
 configurations {
-    all {
+    developmentOnly
+    runtimeClasspath {
+        extendsFrom developmentOnly
+    }
+
+    compileOnly {
+        extendsFrom developmentOnly
+    }
+
+    testImplementation {
+        extendsFrom developmentOnly
+        extendsFrom implementation
     }
 }
 
 dependencies {
-    profile "org.grails.profiles:plugin"
-    implementation "org.grails:grails-core"
-    implementation "org.grails:grails-logging"
-    implementation "org.grails:grails-plugin-databinding"
-    implementation "org.grails:grails-plugin-i18n"
-    implementation "org.grails:grails-plugin-interceptors"
-    implementation "org.grails:grails-plugin-rest"
-    implementation "org.grails:grails-plugin-services"
-    implementation "org.grails:grails-plugin-url-mappings"
-    implementation "org.grails:grails-web-boot"
-    implementation "org.grails.plugins:hibernate5"
-    implementation "org.springframework.boot:spring-boot-autoconfigure"
-    implementation "org.springframework.boot:spring-boot-starter-logging"
-    implementation "org.springframework.boot:spring-boot-starter-validation"
-    compileOnly "io.micronaut:micronaut-inject-groovy"
-    console "org.grails:grails-console"
-    runtimeOnly "com.h2database:h2"
-    runtimeOnly "org.apache.tomcat:tomcat-jdbc"
+    profile "org.grails.profiles:web-plugin"
+    console("org.grails:grails-console")
+
+    developmentOnly "org.grails:grails-core"
+
+    developmentOnly "org.grails:grails-logging"
+    developmentOnly "org.grails:grails-plugin-databinding"
+    developmentOnly "org.grails:grails-plugin-i18n"
+    developmentOnly "org.grails:grails-plugin-interceptors"
+    developmentOnly "org.grails:grails-plugin-rest"
+    developmentOnly "org.grails:grails-plugin-services"
+    developmentOnly "org.grails:grails-plugin-url-mappings"
+    developmentOnly "org.grails:grails-web-boot"
+
+    developmentOnly "org.grails.plugins:async"
+    developmentOnly "org.grails.plugins:events"
+
+    developmentOnly "org.grails.plugins:hibernate5"
+
+
+    developmentOnly "org.springframework.boot:spring-boot-autoconfigure"
+    developmentOnly "org.springframework.boot:spring-boot-starter-logging"
+    developmentOnly "org.springframework.boot:spring-boot-starter-validation"
+    developmentOnly "org.springframework.boot:spring-boot-starter-undertow"
+
     testImplementation "io.micronaut:micronaut-inject-groovy"
-    testImplementation "org.grails:grails-gorm-testing-support"
-    testImplementation "org.spockframework:spock-core"
+    testImplementation "com.h2database:h2"
+
+
+    testImplementation "io.micronaut:micronaut-inject-groovy"
+    developmentOnly "org.grails:grails-gorm-testing-support"
+    developmentOnly "org.spockframework:spock-core"
+
+    // --------------------------------- Custom Deps Below -----------------------------------//
+    developmentOnly "org.postgresql:postgresql:42.7.4"
+    developmentOnly 'org.codehaus.janino:janino:3.1.9' // Needed for conditional logging
+
+    //developmentOnly "org.grails.plugins:spring-security-core:6.1.1" // Prev 5.2.1
+
+    developmentOnly('com.k_int.okapi:grails-okapi:8.0.2')
+
+
+    implementation ('org.grails.plugins:database-migration:4.2.1') {
+        exclude group: 'org.liquibase', module: 'liquibase-core'
+    }
+    implementation 'org.liquibase:liquibase-core:4.19.0'
+
+    developmentOnly 'com.ibm.icu:icu4j:62.1'
 }
 
-application {
+/*application {
     mainClass = "access.control.grails.Application"
 }
 
 java {
     sourceCompatibility = JavaVersion.toVersion("11")
-}
+}*/
+
+// enable if you wish to package this plugin as a standalone application
+bootJar.enabled = false
 
 tasks.withType(Test) {
     useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            groupId = project.group
+            artifactId = project.name
+            version = project.version
+
+            from components.java
+            artifact sourcesJar
+            artifact javadocJar
+
+            pom {
+                artifactId = project.name
+                description = 'Provides an AccessControl framework layer for FOLIO Grails modules'
+                developers {
+                    developer {
+                        name = 'Ethan Freestone'
+                        email = 'ethan.freestone@k-int.com'
+                    }
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name="kintReleases"
+            url=uri(project.hasProperty('versionPreRelease') && project.property('versionPreRelease') == '-SNAPSHOT' ? "https://nexus.libsdev.k-int.com/repository/maven-snapshots" : "https://nexus.libsdev.k-int.com/repository/maven-releases")
+            credentials {
+                username = System.getenv("NEXUS_USER")
+                password = System.getenv("NEXUS_PASS")
+            }
+        }
+    }
 }

@@ -4,7 +4,9 @@ Thumbs.db
 build/
 target/
 out/
-.idea
+
+/.*
+
 *.iml
 *.ipr
 *.iws
