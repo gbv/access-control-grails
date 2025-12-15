@@ -104,20 +104,26 @@ dependencies {
     developmentOnly "org.spockframework:spock-core"
 
     // --------------------------------- Custom Deps Below -----------------------------------//
-    developmentOnly "org.postgresql:postgresql:42.7.4"
-    developmentOnly 'org.codehaus.janino:janino:3.1.9' // Needed for conditional logging
+    // Access Control stuff
+    implementation "com.k_int:access-control:${accessControlVersion}"
+    compileOnly "org.projectlombok:lombok:${lombokVersion}"
+    annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
-    //developmentOnly "org.grails.plugins:spring-security-core:6.1.1" // Prev 5.2.1
+    // https://mvnrepository.com/artifact/org.json/json
+    developmentOnly "org.json:json:${jsonJavaVersion}"
+    // Grails plugin stuff
+    developmentOnly "org.codehaus.janino:janino:${janinoVersion}" // Needed for conditional logging
 
-    developmentOnly('com.k_int.okapi:grails-okapi:8.0.2')
+    // This does not stay in lockstep with grails version
+    developmentOnly "org.grails.plugins:spring-security-core:${grailsSpringSecurityVersion}"
 
+    developmentOnly("com.k_int.okapi:grails-okapi:${grailsOkapiVersion}")
 
-    implementation ('org.grails.plugins:database-migration:4.2.1') {
+    developmentOnly "org.postgresql:postgresql:${postgresVersion}"
+    implementation ("org.grails.plugins:database-migration:${grailsMigrationPluginVersion}") {
         exclude group: 'org.liquibase', module: 'liquibase-core'
     }
-    implementation 'org.liquibase:liquibase-core:4.19.0'
-
-    developmentOnly 'com.ibm.icu:icu4j:62.1'
+    implementation "org.liquibase:liquibase-core:${liquibaseVersion}"
 }
 
 /*application {

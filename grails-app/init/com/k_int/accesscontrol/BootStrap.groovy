@@ -1,4 +1,4 @@
-package com.k_int.accesscontrol.grails
+package com.k_int.accesscontrol
 
 class BootStrap {
 
