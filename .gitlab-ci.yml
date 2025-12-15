@@ -1,0 +1,85 @@
+# Use GraalVM java 17 for native compilation and Docker builds
+image:
+  name: ghcr.io/graalvm/graalvm-ce:ol8-java17
+  # N.B. This pull policy requires the hosted gitlab runner to have if-not-present to be configured in
+  # allowed pull policy in config.toml
+  pull_policy: if-not-present
+
+stages:
+  - pre-build
+  - build
+  - post-build
+
+access-control-grails-test:
+  stage: pre-build
+  tags:
+    - ki-onprem
+  script:
+    - ./gradlew test
+
+access-control-grails-generate-javadocs:
+  stage: pre-build
+  tags:
+    - ki-onprem
+  only:
+    - main
+  script:
+    - ./gradlew groovydoc
+  artifacts:
+    paths:
+      - build/docs/groovydoc
+
+#access-control-release-prep:
+#  stage: prepare_release
+#  tags:
+#    - ki-onprem
+#  variables:
+#    GIT_STRATEGY: clone
+#  script:
+#    - ./gradlew cgTagFinal --withChangelog
+#    - git config user.email "libraries-ci@k-int.com" # TODO Libs bot account needs setting up
+#    - git config user.name "GitLab CI Automation"
+## FIXME this token isn't right, job token can't do all this. This is a WIP idea
+#    - git remote set-url origin https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git
+#
+#    - git push origin HEAD:${CI_COMMIT_REF_NAME} --tags
+#
+#  only:
+#    - release
+
+access-control-grails-build-and-publish:
+  tags:
+    - ki-onprem
+  stage: build
+  script:
+    # NEXUS_USER and NEXUS_PASS come from CI/CD Variables and are only added to builds of PROTECTED branches
+    - ./gradlew --no-daemon --build-cache clean build -x test assemble publishMavenPublicationToKintReleasesRepository
+  artifacts:
+    paths:
+      # Use your actual access-control artifact path here:
+      - build/libs/*.jar
+    expire_in: 1 week
+  only:
+    - main
+    - tags # TODO It would be really nice to have the tag publishing automated on a "release" branch -- see above
+  cache:
+    key: "$CI_COMMIT_REF_NAME"
+    policy: push
+    paths:
+      - build
+      - .gradle
+
+access-control-publish-pages:
+  stage: post-build
+  tags:
+    - ki-onprem
+  only:
+    - main
+  script:
+    - mkdir public
+    - mkdir public/groovydocs
+    # Copy all files from groovydocs over to the public directory
+    - cp -r build/docs/groovydoc/* public/groovydocs/
+  pages:
+    publish:
+      public
