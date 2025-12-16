@@ -1,23 +1,23 @@
 buildscript {
-    repositories {
+  repositories {
 //    mavenLocal()
-        mavenCentral()
-        maven { url "https://plugins.gradle.org/m2/" }
-        maven { url "https://repo.grails.org/grails/core" }
-        maven { url "https://maven.k-int.com/repository/releases" }
-    }
-    dependencies { // Not Published to Gradle Plugin Portal
-        classpath "org.grails:grails-gradle-plugin:$grailsGradlePluginVersion"
-        classpath "org.grails.plugins:views-gradle:2.3.2"
-        classpath 'com.k_int.gradle:kint-gradle-plugin:2.2.1'
-    }
+    mavenCentral()
+    maven { url "https://plugins.gradle.org/m2/" }
+    maven { url "https://repo.grails.org/grails/core" }
+    maven { url "https://maven.k-int.com/repository/releases" }
+  }
+  dependencies { // Not Published to Gradle Plugin Portal
+    classpath "org.grails:grails-gradle-plugin:$grailsGradlePluginVersion"
+    classpath "org.grails.plugins:views-gradle:2.3.2"
+    classpath 'com.k_int.gradle:kint-gradle-plugin:2.2.1'
+  }
 }
 
 plugins {
-    id 'java-library'
-    id 'eclipse'
-    id 'idea'
-    id 'maven-publish'
+  id 'java-library'
+  id 'eclipse'
+  id 'idea'
+  id 'maven-publish'
 }
 
 apply plugin: 'org.grails.grails-plugin'
@@ -27,155 +27,155 @@ apply plugin: 'com.k_int.gradle.conventional-git'
 group "com.k_int.accesscontrol"
 
 bootRun {
-    ignoreExitValue true
-    jvmArgs(
-      '-Dspring.output.ansi.enabled=always',
-      '-noverify',
-      '-XX:TieredStopAtLevel=1',
-      '-Xmx1024m')
-    sourceResources sourceSets.main
-    String springProfilesActive = 'spring.profiles.active'
-    systemProperty springProfilesActive, System.getProperty(springProfilesActive)
+  ignoreExitValue true
+  jvmArgs(
+    '-Dspring.output.ansi.enabled=always',
+    '-noverify',
+    '-XX:TieredStopAtLevel=1',
+    '-Xmx1024m')
+  sourceResources sourceSets.main
+  String springProfilesActive = 'spring.profiles.active'
+  systemProperty springProfilesActive, System.getProperty(springProfilesActive)
 }
 
 sourceSets {
-    main {
-        resources {
-            srcDir 'src/migrations'
-        }
+  main {
+    resources {
+      srcDir 'src/migrations'
     }
+  }
 }
 
 repositories {
 //	mavenLocal()
-    mavenCentral()
-    maven { url "https://repo.grails.org/grails/core" }
-    maven { url "https://repo.grails.org/grails/plugins" }
-    maven { url "https://maven.k-int.com/repository/releases" }
+  mavenCentral()
+  maven { url "https://repo.grails.org/grails/core" }
+  maven { url "https://repo.grails.org/grails/plugins" }
+  maven { url "https://maven.k-int.com/repository/releases" }
 }
 
 configurations {
-    developmentOnly
-    runtimeClasspath {
-        extendsFrom developmentOnly
-    }
+  developmentOnly
+  runtimeClasspath {
+    extendsFrom developmentOnly
+  }
 
-    compileOnly {
-        extendsFrom developmentOnly
-    }
+  compileOnly {
+    extendsFrom developmentOnly
+  }
 
-    testImplementation {
-        extendsFrom developmentOnly
-        extendsFrom implementation
-    }
+  testImplementation {
+    extendsFrom developmentOnly
+    extendsFrom implementation
+  }
 }
 
 dependencies {
-    profile "org.grails.profiles:web-plugin"
-    console("org.grails:grails-console")
+  profile "org.grails.profiles:web-plugin"
+  console("org.grails:grails-console")
 
-    developmentOnly "org.grails:grails-core"
+  developmentOnly "org.grails:grails-core"
 
-    developmentOnly "org.grails:grails-logging"
-    developmentOnly "org.grails:grails-plugin-databinding"
-    developmentOnly "org.grails:grails-plugin-i18n"
-    developmentOnly "org.grails:grails-plugin-interceptors"
-    developmentOnly "org.grails:grails-plugin-rest"
-    developmentOnly "org.grails:grails-plugin-services"
-    developmentOnly "org.grails:grails-plugin-url-mappings"
-    developmentOnly "org.grails:grails-web-boot"
+  developmentOnly "org.grails:grails-logging"
+  developmentOnly "org.grails:grails-plugin-databinding"
+  developmentOnly "org.grails:grails-plugin-i18n"
+  developmentOnly "org.grails:grails-plugin-interceptors"
+  developmentOnly "org.grails:grails-plugin-rest"
+  developmentOnly "org.grails:grails-plugin-services"
+  developmentOnly "org.grails:grails-plugin-url-mappings"
+  developmentOnly "org.grails:grails-web-boot"
 
-    developmentOnly "org.grails.plugins:async"
-    developmentOnly "org.grails.plugins:events"
+  developmentOnly "org.grails.plugins:async"
+  developmentOnly "org.grails.plugins:events"
 
-    developmentOnly "org.grails.plugins:hibernate5"
-
-
-    developmentOnly "org.springframework.boot:spring-boot-autoconfigure"
-    developmentOnly "org.springframework.boot:spring-boot-starter-logging"
-    developmentOnly "org.springframework.boot:spring-boot-starter-validation"
-    developmentOnly "org.springframework.boot:spring-boot-starter-undertow"
-
-    testImplementation "io.micronaut:micronaut-inject-groovy"
-    testImplementation "com.h2database:h2"
+  developmentOnly "org.grails.plugins:hibernate5"
 
 
-    testImplementation "io.micronaut:micronaut-inject-groovy"
-    developmentOnly "org.grails:grails-gorm-testing-support"
-    developmentOnly "org.spockframework:spock-core"
+  developmentOnly "org.springframework.boot:spring-boot-autoconfigure"
+  developmentOnly "org.springframework.boot:spring-boot-starter-logging"
+  developmentOnly "org.springframework.boot:spring-boot-starter-validation"
+  developmentOnly "org.springframework.boot:spring-boot-starter-undertow"
 
-    // --------------------------------- Custom Deps Below -----------------------------------//
-    // Access Control stuff
+  testImplementation "io.micronaut:micronaut-inject-groovy"
+  testImplementation "com.h2database:h2"
 
-    // Longer term, should probably only have the CORE be api, the rest implementation
-    api "com.k_int:access-control:${accessControlVersion}"
-    compileOnly "org.projectlombok:lombok:${lombokVersion}"
-    annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
-    // https://mvnrepository.com/artifact/org.json/json
-    developmentOnly "org.json:json:${jsonJavaVersion}"
-    // Grails plugin stuff
-    developmentOnly "org.codehaus.janino:janino:${janinoVersion}" // Needed for conditional logging
+  testImplementation "io.micronaut:micronaut-inject-groovy"
+  developmentOnly "org.grails:grails-gorm-testing-support"
+  developmentOnly "org.spockframework:spock-core"
 
-    // This does not stay in lockstep with grails version
-    developmentOnly "org.grails.plugins:spring-security-core:${grailsSpringSecurityVersion}"
+  // --------------------------------- Custom Deps Below -----------------------------------//
+  // Access Control stuff
 
-    developmentOnly "com.k_int.okapi:grails-okapi:${grailsOkapiVersion}"
-    developmentOnly "com.k_int.grails:web-toolkit-ce:${webToolkitVersion}"
+  // Longer term, should probably only have the CORE be api, the rest implementation
+  api "com.k_int:access-control:${accessControlVersion}"
+  compileOnly "org.projectlombok:lombok:${lombokVersion}"
+  annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
-    developmentOnly "org.postgresql:postgresql:${postgresVersion}"
-    implementation ("org.grails.plugins:database-migration:${grailsMigrationPluginVersion}") {
-        exclude group: 'org.liquibase', module: 'liquibase-core'
-    }
-    implementation "org.liquibase:liquibase-core:${liquibaseVersion}"
+  // https://mvnrepository.com/artifact/org.json/json
+  developmentOnly "org.json:json:${jsonJavaVersion}"
+  // Grails plugin stuff
+  developmentOnly "org.codehaus.janino:janino:${janinoVersion}" // Needed for conditional logging
+
+  // This does not stay in lockstep with grails version
+  developmentOnly "org.grails.plugins:spring-security-core:${grailsSpringSecurityVersion}"
+
+  developmentOnly("com.k_int.okapi:grails-okapi:${grailsOkapiVersion}")
+  developmentOnly "com.k_int.grails:web-toolkit-ce:${webToolkitVersion}"
+
+  developmentOnly "org.postgresql:postgresql:${postgresVersion}"
+  implementation ("org.grails.plugins:database-migration:${grailsMigrationPluginVersion}") {
+    exclude group: 'org.liquibase', module: 'liquibase-core'
+  }
+  implementation "org.liquibase:liquibase-core:${liquibaseVersion}"
 }
 
 /*application {
-    mainClass = "access.control.grails.Application"
+  mainClass = "access.control.grails.Application"
 }
 
 java {
-    sourceCompatibility = JavaVersion.toVersion("11")
+  sourceCompatibility = JavaVersion.toVersion("11")
 }*/
 
 // enable if you wish to package this plugin as a standalone application
 bootJar.enabled = false
 
 tasks.withType(Test) {
-    useJUnitPlatform()
+  useJUnitPlatform()
 }
 
 publishing {
-    publications {
-        maven(MavenPublication) {
-            groupId = project.group
-            artifactId = project.name
-            version = project.version
+  publications {
+    maven(MavenPublication) {
+      groupId = project.group
+      artifactId = project.name
+      version = project.version
 
-            from components.java
-            artifact sourcesJar
-            artifact javadocJar
+      from components.java
+      artifact sourcesJar
+      artifact javadocJar
 
-            pom {
-                artifactId = project.name
-                description = 'Provides an AccessControl framework layer for FOLIO Grails modules'
-                developers {
-                    developer {
-                        name = 'Ethan Freestone'
-                        email = 'ethan.freestone@k-int.com'
-                    }
-                }
-            }
+      pom {
+        artifactId = project.name
+        description = 'Provides an AccessControl framework layer for FOLIO Grails modules'
+        developers {
+          developer {
+            name = 'Ethan Freestone'
+            email = 'ethan.freestone@k-int.com'
+          }
         }
+      }
     }
-    repositories {
-        maven {
-            name="kintReleases"
-            url=uri(project.hasProperty('versionPreRelease') && project.property('versionPreRelease') == '-SNAPSHOT' ? "https://nexus.libsdev.k-int.com/repository/maven-snapshots" : "https://nexus.libsdev.k-int.com/repository/maven-releases")
-            credentials {
-                username = System.getenv("NEXUS_USER")
-                password = System.getenv("NEXUS_PASS")
-            }
-        }
+  }
+  repositories {
+    maven {
+      name="kintReleases"
+      url=uri(project.hasProperty('versionPreRelease') && project.property('versionPreRelease') == '-SNAPSHOT' ? "https://nexus.libsdev.k-int.com/repository/maven-snapshots" : "https://nexus.libsdev.k-int.com/repository/maven-releases")
+      credentials {
+        username = System.getenv("NEXUS_USER")
+        password = System.getenv("NEXUS_PASS")
+      }
     }
+  }
 }
