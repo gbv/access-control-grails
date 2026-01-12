@@ -108,7 +108,7 @@ dependencies {
   // Access Control stuff
 
   // Longer term, should probably only have the CORE be api, the rest implementation
-  api "com.k_int:access-control:${accessControlVersion}"
+  api "com.k_int.accesscontrol:access-control:${accessControlVersion}"
   compileOnly "org.projectlombok:lombok:${lombokVersion}"
   annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
