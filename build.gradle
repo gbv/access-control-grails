@@ -18,6 +18,7 @@ plugins {
   id 'eclipse'
   id 'idea'
   id 'maven-publish'
+  id 'jacoco'
 }
 
 apply plugin: 'org.grails.grails-plugin'
@@ -137,6 +138,19 @@ dependencies {
 java {
   sourceCompatibility = JavaVersion.toVersion("11")
 }*/
+
+test {
+  finalizedBy jacocoTestReport // report is always generated after tests run
+}
+
+jacocoTestReport {
+  dependsOn test // tests are required to run before generating the report
+
+  reports {
+    xml.required = true
+    csv.required = false
+  }
+}
 
 // enable if you wish to package this plugin as a standalone application
 bootJar.enabled = false
