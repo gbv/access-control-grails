@@ -103,6 +103,7 @@ dependencies {
 
   testImplementation "io.micronaut:micronaut-inject-groovy"
   developmentOnly "org.grails:grails-gorm-testing-support"
+  testImplementation "org.grails:grails-web-testing-support"
   developmentOnly "org.spockframework:spock-core"
 
   // --------------------------------- Custom Deps Below -----------------------------------//
