@@ -2,7 +2,6 @@ package com.k_int.accesscontrol.grails
 
 import com.k_int.accesscontrol.main.PolicyEngine
 import com.k_int.folio.FolioClientConfig
-import com.k_int.okapi.OkapiClient
 import grails.testing.web.controllers.ControllerUnitTest
 import grails.gorm.multitenancy.Tenants
 import spock.lang.Specification

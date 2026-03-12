@@ -8,6 +8,8 @@ import com.k_int.accesscontrol.core.http.responses.CanAccessResponse
 import com.k_int.accesscontrol.core.http.responses.OwnerPolicyLinkList
 import com.k_int.accesscontrol.core.policycontrolled.PolicyControlledMetadata
 import com.k_int.accesscontrol.core.policycontrolled.restrictiontree.EnrichedRestrictionTree
+import com.k_int.accesscontrol.core.policycontrolled.restrictiontree.EnrichedRestrictionTreeMap
+import com.k_int.accesscontrol.core.policycontrolled.restrictiontree.RestrictionTreeMap
 import com.k_int.accesscontrol.core.policyengine.EvaluatedClaimPolicies
 import com.k_int.accesscontrol.core.sql.AccessControlSql
 import com.k_int.accesscontrol.core.AccessPolicyQueryType
@@ -17,6 +19,7 @@ import com.k_int.accesscontrol.core.PolicyRestriction
 import com.k_int.accesscontrol.core.sql.AccessControlSqlType
 import com.k_int.accesscontrol.core.sql.PolicySubquery
 import com.k_int.accesscontrol.core.sql.PolicySubqueryParameters
+import com.k_int.accesscontrol.core.sql.RestrictionMappedSql
 import com.k_int.accesscontrol.grails.criteria.AccessControlHibernateTypeMapper
 import com.k_int.accesscontrol.main.PolicyEngine
 import com.k_int.accesscontrol.grails.criteria.MultipleAliasSQLCriterion
@@ -35,12 +38,26 @@ import org.springframework.beans.factory.annotation.Autowired
 
 import javax.annotation.PostConstruct
 import java.time.Duration
+import java.util.stream.Collectors
 
 import static org.springframework.http.HttpStatus.*
+
 /**
- * Extends com.k_int.okapi.OkapiTenantAwareController to incorporate access policy enforcement for resources.
- * This controller provides methods to check read, update, and delete permissions based on defined
- * access policies, including handling complex ownership chains and dynamic policy evaluation.
+ * A Grails controller base class that integrates hierarchical Access Control
+ * into standard RESTful resource management.
+ *
+ * <p>This controller acts as the primary integration point between the Grails framework
+ * and the Access Control core. It leverages {@link PolicyControlledManager} to resolve
+ * complex ownership chains and uses a {@link PolicyEngine} to generate SQL-level
+ * enforcement fragments.</p>
+ *
+ * <p>Key responsibilities include:</p>
+ * <ul>
+ * <li>Generating policy-aware SQL for single resource access checks.</li>
+ * <li>Intercepting collection-level lookups (index) to inject Hibernate Criteria filters.</li>
+ * <li>Managing the lifecycle of {@link AccessPolicyEntity} records (Create/Update/Delete/Claim).</li>
+ * <li>Mapping Access Control types to Hibernate-specific types for database dialect compatibility.</li>
+ * </ul>
  *
  * @param <T> The type of the resource entity managed by this controller.
  */
@@ -72,7 +89,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
 
 
   /**
-   * Constructs an {@code AccessPolicyAwareController} for a given resource class.
+   * Constructs an {@code com.k_int.accesscontrol.grails.AccessPolicyAwareController} for a given resource class.
    * @param resource The Class object of the resource entity.
    */
   AccessPolicyAwareController(Class<T> resource) {
@@ -82,7 +99,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
   }
 
   /**
-   * Constructs an {@code AccessPolicyAwareController} for a given resource class,
+   * Constructs an {@code com.k_int.accesscontrol.grails.AccessPolicyAwareController} for a given resource class,
    * with an option to mark it as read-only.
    * @param resource The Class object of the resource entity.
    * @param readOnly A boolean indicating if the controller should operate in read-only mode.
@@ -103,34 +120,48 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
   }
 
 
-  /**
-   * Generates a list of SQL fragments (policy subqueries) based on a given policy restriction,
-   * query type, and the resource ID to which the policy applies.
-   * This method communicates with the {@link PolicyEngine} to retrieve the policy definitions
-   * and formats them into SQL suitable for database queries.
-   *
-   * @param restriction The type of policy restriction (e.g., READ, UPDATE, DELETE).
-   * @param queryType The type of query (e.g., SINGLE for individual resource checks, LIST for collection checks).
-   * @param leafResourceId The ID of the resource in hand we apply the policy against. Can be {@code null} for LIST queries.
-   * @return A list of SQL string fragments representing the access policies.
-   */
-  protected List<AccessControlSql> getPolicySql(PolicyRestriction restriction, AccessPolicyQueryType queryType, String leafResourceId) {
-    return getPolicySql(restriction, queryType, leafResourceId, null)
+/**
+ * Overloaded helper to retrieve policy SQL without additional filters.
+ * @see AccessPolicyAwareController#getPolicySql(Collection, AccessPolicyQueryType, String, String, List)
+ */
+  protected List<AccessControlSql> getPolicySql(PolicyRestriction restriction, AccessPolicyQueryType queryType, String leafResourceId, String ownerId) {
+    return getPolicySql(restriction, queryType, leafResourceId, ownerId, null)
+  }
+
+/**
+ * Overloaded helper to retrieve policy SQL for a single restriction with filters.
+ * @see AccessPolicyAwareController#getPolicySql(Collection, AccessPolicyQueryType, String, String, List)
+ */
+  protected List<AccessControlSql> getPolicySql(PolicyRestriction restriction, AccessPolicyQueryType queryType, String resourceId, String ownerId, List<PoliciesFilter> filters) {
+    return getPolicySql(Collections.singletonList(restriction), queryType, resourceId, ownerId, filters).get(restriction)
   }
 
   /**
-   * Generates a list of SQL fragments (policy subqueries) based on a given policy restriction,
-   * query type, the resource ID to which the policy applies, and optional policy filters.
-   * This method communicates with the {@link PolicyEngine} to retrieve the policy definitions
-   * and formats them into SQL suitable for database queries.
-   *
-   * @param restriction The type of policy restriction (e.g., READ, UPDATE, DELETE).
-   * @param queryType The type of query (e.g., SINGLE for individual resource checks, LIST for collection checks).
-   * @param resourceId The ID of the resource in hand we apply the policy against. Can be {@code null} for LIST queries.
-   * @param filters Optional list of {@link PoliciesFilter} to refine which policies are considered.
-   * @return A list of SQL string fragments representing the access policies.
+   * Overloaded helper to retrieve a map of policy SQLs for multiple restrictions.
+   * @see AccessPolicyAwareController#getPolicySql(Collection, AccessPolicyQueryType, String, String, List)
    */
-  protected List<AccessControlSql> getPolicySql(PolicyRestriction restriction, AccessPolicyQueryType queryType, String resourceId, List<PoliciesFilter> filters) {
+  protected RestrictionMappedSql getPolicySql(Collection<PolicyRestriction> restrictions, AccessPolicyQueryType queryType, String resourceId, String ownerId) {
+    return getPolicySql(restrictions, queryType, resourceId, ownerId,null)
+  }
+
+  /**
+   * Orchestrates the retrieval and enrichment of policy-based SQL fragments.
+   * * <p>This method performs the "heavy lifting" of the security layer by:</p>
+   * <ol>
+   * <li>Initializing a {@link GrailsRTParameterProvider} with current context.</li>
+   * <li>Requesting an {@link EnrichedRestrictionTreeMap} from the {@link PolicyEngine}.</li>
+   * <li>Handling specific edge cases like "orphaned" CREATE operations (where a child
+   * ID does not yet exist).</li>
+   * </ol>
+   *
+   * @param restrictions The restrictions to evaluate (READ, UPDATE, etc.).
+   * @param queryType SINGLE for record-specific checks, LIST for collection-wide filters.
+   * @param resourceId The ID of the target resource (can be null).
+   * @param ownerId The ID of the parent/owner resource.
+   * @param filters Optional user-supplied filters for policy evaluation.
+   * @return A {@link RestrictionMappedSql} containing executable SQL fragments and parameters.
+   */
+  protected RestrictionMappedSql getPolicySql(Collection<PolicyRestriction> restrictions, AccessPolicyQueryType queryType, String resourceId, String ownerId, List<PoliciesFilter> filters) {
     /* ------------------------------- ACTUALLY DO THE WORK FOR EACH POLICY RESTRICTION ------------------------------- */
 
     // This should pass down all headers to the policyEngine. We can then choose to ignore those should we wish (Such as when logging into an external FOLIO)
@@ -140,19 +171,22 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
     // Starting at the leaf, work out whether we need to get hold of subqueries at this level, pass through to parent (with mapping?) or break out.
 
     // TODO I'm not 100% behind this approach, but it definitely feels like we're keeping the framework layer and engine layer more separate
-    GrailsOwnerLevelParameterProvider parameterProvider = new GrailsOwnerLevelParameterProvider(
+    GrailsRTParameterProvider parameterProvider = new GrailsRTParameterProvider(
       typeMapper,
       policyControlledManager,
       resourceId,
-      restriction != PolicyRestriction.CREATE ? 0 : 1 // For CREATE we are working on the owner NOT on the leaf object itself since it doesn't yet have an id
+      ownerId
     )
 
+    // Save ourselves some processing if possible
+    RestrictionTreeMap filteredMap = policyControlledManager.getFilteredRestrictionTreeMap(restrictions);
+
     // Is this the right pattern?
-    EnrichedRestrictionTree restrictionTree = policyEngine.enrichRestrictionTree(
+    EnrichedRestrictionTreeMap enrichedRestrictionTreeMap = policyEngine.enrichRestrictionTreeMap(
       grailsHeaders,
       queryType,
       filters,
-      policyControlledManager.getRestrictionTreeMap().get(restriction),
+      filteredMap,
       parameterProvider
     )
 
@@ -161,31 +195,27 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
     //  It may eventually be necessary to instead walk up the tree to the first non-CREATE mapping, as being able to
     //  CREATE on the parent resource is also not id bound. But I'm leaving that use case unfinished right now as it's
     //  not one that we need.
-    if (!resourceId && restriction == PolicyRestriction.CREATE) {
-      restrictionTree.setParent(null)
+    if (!resourceId && enrichedRestrictionTreeMap.containsKey(PolicyRestriction.CREATE)) {
+      EnrichedRestrictionTree createTree = enrichedRestrictionTreeMap.get(PolicyRestriction.CREATE)
+      createTree.setParent(null)
+
+      enrichedRestrictionTreeMap.put(PolicyRestriction.CREATE, createTree)
     }
 
     // We now have the complex Map from above ready to build the params and combine the SQL
-    return restrictionTree.getSql()
+    return enrichedRestrictionTreeMap.getSql()
   }
 
 
-  // CLAIM is not supported with canAccess, and is instead handled by the AccessPolicyController
+  // CLAIM is not supported with canAccess, and is instead handled by the com.k_int.accesscontrol.grails.AccessPolicyController
   /* --------------------- DYNAMICALLY ASSIGNED ACCESSCONTROL METHODS --------------------- */
 
-  /**
-   * Returns a set of {@link PolicyRestriction} enums that are considered valid
-   * for single resource access checks (e.g., in {@code canAccess} method).
-   *
-   * <p>Individual controllers can override this method to customize which
-   * policy restrictions are supported for direct access checks.</p>
-   *
-   * <p>The {@code @SuppressWarnings('GrMethodMayBeStatic')} annotation is used
-   * to suppress IDE warnings, as this method might be overridden in subclasses
-   * where it could potentially depend on instance state.</p>
-   *
-   * @return An {@link EnumSet} containing the valid policy restrictions for access checks.
-   */
+/**
+ * Defines the subset of {@link PolicyRestriction}s that are considered
+ * "safe" or valid for real-time permission queries via this controller.
+ *
+ * @return An EnumSet of supported restrictions.
+ */
   protected static Set<PolicyRestriction> getCanAccessValidPolicyRestrictions() {
     return EnumSet.of(
       PolicyRestriction.CREATE,
@@ -197,30 +227,35 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
   }
 
   /**
-   * Determines if a single resource can be accessed for a given {@link PolicyRestriction}.
-   * This method resolves the root owner ID (if applicable), retrieves policy SQL fragments,
-   * and executes a native SQL query combining these fragments to check access.
+   * Performs a batch evaluation of access rights for multiple restrictions simultaneously.
    *
-   * @param pr The {@link PolicyRestriction} to check. The validity of this restriction
-   * is determined by {@link #getCanAccessValidPolicyRestrictions()}.
-   * @return {@code true} if access is allowed according to the policies, {@code false} otherwise.
+   * <p>This method generates the necessary SQL, executes it against the database via
+   * Hibernate, and returns a boolean result map. It handles the extraction of owner IDs
+   * from the request body for CREATE operations to ensure permissions are checked against
+   * the correct parent.</p>
    *
-   * @throws PolicyEngineException if the provided restriction type is not supported as per {@link #getCanAccessValidPolicyRestrictions()}.
+   * @param restrictions The collection of restrictions to check.
+   * @return A Map where keys are the restrictions and values indicate if access is permitted.
    */
-  protected boolean canAccess(PolicyRestriction pr) {
+  protected Map<PolicyRestriction, Boolean> canAccess(Collection<PolicyRestriction> restrictions) {
     AccessPolicyEntity.withSession { Session sess ->
       // Handle OWNER logic
 
-      if (!getCanAccessValidPolicyRestrictions().contains(pr)) {
-        throw new PolicyEngineException("Restriction: ${pr.toString()} is not accessible here", PolicyEngineException.INVALID_RESTRICTION)
+      Collection<PolicyRestriction> invalidRestrictions = restrictions.findAll(pr -> !getCanAccessValidPolicyRestrictions().contains(pr));
+
+      if (invalidRestrictions.size() === 1) {
+        throw new PolicyEngineException("Restriction: ${invalidRestrictions[0].toString()} is not accessible here", PolicyEngineException.INVALID_RESTRICTION)
+      } else if (invalidRestrictions.size() > 0) {
+        throw new PolicyEngineException("Restrictions: ${invalidRestrictions.collect { it.toString() }} are not accessible here", PolicyEngineException.INVALID_RESTRICTION)
       }
 
-      // We have a valid restriction, lets get the policySql
+      // We have valid restrictions, lets get the policySql
 
       // For CREATE we need to include the owner id, not the params id, where we are creating a child object
       String resourceId = params.id
+      String ownerId = null
       if (
-        pr == PolicyRestriction.CREATE &&
+        restrictions.contains(PolicyRestriction.CREATE) &&
           policyControlledManager.hasOwners()
       ) {
         JSONObject body = getObjectToBind() as JSONObject
@@ -252,20 +287,57 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
         }
       }
 
-      List<AccessControlSql> policySqlFragments = getPolicySql(pr, AccessPolicyQueryType.SINGLE, resourceId)
+      RestrictionMappedSql policySqlMap = getPolicySql(restrictions, AccessPolicyQueryType.SINGLE, resourceId, ownerId)
 
-      // If we have no SQL here, just shortcut to true
-      if (policySqlFragments.size() == 0) {
-        return true
-      }
+      // For each entry we run the SQL
 
-      log.trace("AccessControl generated PolicySql: ${policySqlFragments.collect{ it.sqlString }.join(', ')}")
-      log.trace("AccessControl generated PolicySql parameters: ${policySqlFragments.collect{ it.parameters.collect { it.toString() } }.join(', ')}")
-      log.trace("AccessControl generated PolicySql types: ${policySqlFragments.collect{ it.types.collect { it.toString() } }.join(', ')}")
+      return policySqlMap.entrySet().stream().collect(Collectors.toMap(
+        Map.Entry::getKey,
+        entry -> {
+          List<AccessControlSql> policySqlFragments = entry.getValue() as List<AccessControlSql>
 
-      boolean result = performHibernateQuery(buildCanAccessSql(policySqlFragments), null)[0]
-      return result
+          // If we have no SQL here, just shortcut to true
+          if (policySqlFragments.size() == 0) {
+            return true
+          }
+
+          log.trace("AccessControl generated PolicySql for ${entry.getKey()}: ${policySqlFragments.collect{ it.sqlString }.join(', ')}")
+          log.trace("AccessControl generated PolicySql parameters for ${entry.getKey()}: ${policySqlFragments.collect{ it.parameters.collect { it.toString() } }.join(', ')}")
+          log.trace("AccessControl generated PolicySql types for ${entry.getKey()}: ${policySqlFragments.collect{ it.types.collect { it.toString() } }.join(', ')}")
+
+          boolean result = performHibernateQuery(buildCanAccessSql(policySqlFragments), null)[0]
+          return result
+        }
+      ))
     }
+  }
+
+/**
+ * Evaluates if a specific restriction is permitted for the current resource ID.
+ * @param pr The restriction to check.
+ * @return true if permitted.
+ */
+  protected boolean canAccess(PolicyRestriction pr) {
+    return canAccess(Collections.singletonList(pr)).get(pr);
+  }
+
+/**
+ * Action that returns a consolidated DTO containing the status of all standard
+ * permissions (Read, Update, Create, Delete, ApplyPolicies) for a resource.
+ */
+  @Transactional
+  def canAll() {
+    log.trace("com.k_int.accesscontrol.grails.AccessPolicyAwareController::canAll")
+
+    Map<PolicyRestriction, Boolean> access = canAccess(getCanAccessValidPolicyRestrictions())
+
+    respond CanAccessResponse.builder()
+      .canRead(access.get(PolicyRestriction.READ))
+      .canUpdate(access.get(PolicyRestriction.UPDATE))
+      .canApplyPolicies(access.get(PolicyRestriction.APPLY_POLICIES))
+      .canDelete(access.get(PolicyRestriction.DELETE))
+      .canCreate(access.get(PolicyRestriction.CREATE))
+      .build()
   }
 
   boolean canUserRead() {
@@ -294,7 +366,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
    */
   @Transactional
   def canRead() {
-    log.trace("AccessPolicyAwareController::canRead")
+    log.trace("com.k_int.accesscontrol.grails.AccessPolicyAwareController::canRead")
     respond CanAccessResponse.builder().canRead(canUserRead()).build()
   }
 
@@ -304,7 +376,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
  */
   @Transactional
   def canUpdate() {
-    log.trace("AccessPolicyAwareController::canUpdate")
+    log.trace("com.k_int.accesscontrol.grails.AccessPolicyAwareController::canUpdate")
     respond CanAccessResponse.builder().canUpdate(canUserUpdate()).build()
   }
 
@@ -314,7 +386,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
    */
   @Transactional
   def canDelete() {
-    log.trace("AccessPolicyAwareController::canDelete")
+    log.trace("com.k_int.accesscontrol.grails.AccessPolicyAwareController::canDelete")
     respond CanAccessResponse.builder().canDelete(canUserDelete()).build()
   }
 
@@ -324,7 +396,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
    */
   @Transactional
   def canCreate() {
-    log.trace("AccessPolicyAwareController::canCreate")
+    log.trace("com.k_int.accesscontrol.grails.AccessPolicyAwareController::canCreate")
     respond CanAccessResponse.builder().canCreate(canUserCreate()).build()
   }
 
@@ -335,7 +407,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
    */
   @Transactional
   def canApplyPolicies() {
-    log.trace("AccessPolicyAwareController::canApplyPolicies")
+    log.trace("com.k_int.accesscontrol.grails.AccessPolicyAwareController::canApplyPolicies")
     respond CanAccessResponse.builder().canApplyPolicies(canUserApplyPolicies()).build()
   }
 
@@ -440,7 +512,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
 
       log.trace("policiesFilters: ${"(" + policiesFilters.collect{ it.filters.collect {"${it.type}:[${it.policies.collect {it.id }.join(', ')}]"}.join(', ') }.join(', ') + ")"}")
 
-      List<AccessControlSql> policySql = getPolicySql(PolicyRestriction.READ, AccessPolicyQueryType.LIST, null, policiesFilters)
+      List<AccessControlSql> policySql = getPolicySql(PolicyRestriction.READ, AccessPolicyQueryType.LIST, null, null, policiesFilters)
       log.trace("AccessControl generated PolicySql: ${policySql.collect{ it.sqlString }.join(', ')}")
       log.trace("AccessControl generated PolicySql parameters: ${policySql.collect{ it.parameters.collect { it.toString() } }.join(', ')}")
       log.trace("AccessControl generated PolicySql types: ${policySql.collect{ it.types.collect { it.toString() } }.join(', ')}")
@@ -469,7 +541,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
       }
 
       long afterLookup = System.nanoTime()
-      log.trace("AccessPolicyAwareController::testReadRestrictedList query time: {}", Duration.ofNanos(afterLookup - beforeLookup))
+      log.trace("com.k_int.accesscontrol.grails.AccessPolicyAwareController::testReadRestrictedList query time: {}", Duration.ofNanos(afterLookup - beforeLookup))
     }
   }
 
@@ -548,15 +620,15 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
           List<PolicySubquery> apeSubqueryList = policyEngine.getPolicyEntitySubqueries(grailsHeaders)
 
           // Getting owner ids with a parameter provider
-          GrailsOwnerLevelParameterProvider parameterProvider = new GrailsOwnerLevelParameterProvider(
+          GrailsRTParameterProvider parameterProvider = new GrailsRTParameterProvider(
             typeMapper,
             policyControlledManager,
             params.id,
-            0,
+            null,
             DOMAIN_ACCESS_POLICY_TABLE_ALIAS
           )
 
-          List<AccessControlSql> accessControlSqlList = apeSubqueryList.collect {it.getSql(parameterProvider.provideParameters(0))}
+          List<AccessControlSql> accessControlSqlList = apeSubqueryList.collect {it.getSql(parameterProvider.apply(0, PolicyRestriction.DELETE))}
           List<AccessPolicyEntity> entityList = performHibernateQuery(buildAccessPolicyEntitySql(accessControlSqlList), AccessPolicyEntity.class)
 
           entityList.forEach {ape -> {
@@ -747,11 +819,11 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
       List<PolicySubquery> apeSubqueryList = policyEngine.getPolicyEntitySubqueries(grailsHeaders)
 
       // Getting owner ids with a parameter provider
-      GrailsOwnerLevelParameterProvider parameterProvider = new GrailsOwnerLevelParameterProvider(
+      GrailsRTParameterProvider parameterProvider = new GrailsRTParameterProvider(
         typeMapper,
         policyControlledManager,
         params.id,
-        0,
+        null,
         DOMAIN_ACCESS_POLICY_TABLE_ALIAS
       )
 
@@ -761,7 +833,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
       Map<String, List<AccessPolicyEntity>> policyEntityMap = new HashMap<>()
       // For each owner level, get all relevant policies.
       policyControlledManager.ownershipChain.stream().forEach { PolicyControlledMetadata metadata -> {
-        String ownerId = parameterProvider.ownerIdProvider(metadata.ownerLevel)
+        String ownerId = parameterProvider.ownerIdProvider(metadata.ownerLevel, PolicyRestriction.NONE)
 
         OwnerPolicyLinkList ownerPolicyLinkList = OwnerPolicyLinkList.builder()
           .resourceClass(metadata.getResourceClassName())
@@ -772,7 +844,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
         // Check if we have any policies at this level
         if (policyControlledManager.hasStandalonePolicies(metadata.ownerLevel)) {
           ownerPolicyLinkList.hasStandalonePolicies(true)
-          PolicySubqueryParameters params = parameterProvider.provideParameters(metadata.ownerLevel)
+          PolicySubqueryParameters params = parameterProvider.apply(metadata.ownerLevel, PolicyRestriction.NONE)
 
           // Set up list of AccessControlSql
           List<AccessControlSql> accessControlSqlList = apeSubqueryList.collect {it.getSql(params)}
