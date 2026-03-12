@@ -21,6 +21,8 @@ class AccessControlUrlMapping {
 
         "${basePath}${path}/canCreate"(controller: controller, action: "canCreate", method: 'GET')
 
+        "${basePath}${path}/$id/canAll"(controller: controller, action: "canAll", method: 'GET')
+
         "${basePath}${path}/$id/canRead"(controller: controller, action: "canRead", method: 'GET')
         "${basePath}${path}/$id/canUpdate"(controller: controller, action: "canUpdate", method: 'GET')
         "${basePath}${path}/$id/canDelete"(controller: controller, action: "canDelete", method: 'GET')
