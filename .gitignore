@@ -14,3 +14,8 @@ out/
 .settings
 .classpath
 .factorypath
+
+
+/test-app/build/
+/test-app/.gradle/
+/test-app/out/

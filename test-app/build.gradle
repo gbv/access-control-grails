@@ -1,0 +1,105 @@
+buildscript {
+    repositories {
+        mavenLocal()
+        mavenCentral()
+        maven { url "https://plugins.gradle.org/m2/" }
+        maven { url "https://repo.grails.org/grails/core" }
+        maven { url "https://maven.k-int.com/repository/releases" }
+    }
+    dependencies {
+        classpath "org.grails:grails-gradle-plugin:$grailsGradlePluginVersion"
+        classpath "org.grails.plugins:hibernate5:$gormVersion"
+    }
+}
+
+plugins {
+    id "groovy"
+    id "war"
+}
+
+apply plugin: "org.grails.grails-web"
+
+group = "test.app"
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    maven { url "https://repo.grails.org/grails/core" }
+    maven { url "https://repo.grails.org/grails/plugins" }
+    maven { url "https://maven.k-int.com/repository/releases" }
+}
+
+configurations {
+    developmentOnly
+    runtimeClasspath {
+        extendsFrom developmentOnly
+    }
+    testImplementation {
+        extendsFrom developmentOnly
+    }
+}
+
+dependencies {
+    // The plugin under test — resolved via includeBuild('../') in settings.gradle
+    implementation 'com.k_int.accesscontrol:access-control-grails'
+
+    // This doesn't feel right
+    //implementation 'org.codehaus.groovy:groovy:3.0.25'
+
+    // Core Grails
+    implementation "org.grails:grails-core"
+    implementation "org.grails:grails-logging"
+    implementation "org.grails:grails-plugin-rest"
+    implementation "org.grails:grails-plugin-databinding"
+    implementation "org.grails:grails-plugin-i18n"
+    implementation "org.grails:grails-plugin-interceptors"
+    implementation "org.grails:grails-plugin-services"
+    implementation "org.grails:grails-plugin-url-mappings"
+    implementation "org.grails:grails-web-boot"
+    implementation "org.grails.plugins:async"
+    implementation "org.grails.plugins:events"
+    implementation "org.grails.plugins:hibernate5"
+
+    implementation "org.springframework.boot:spring-boot-autoconfigure"
+    implementation "org.springframework.boot:spring-boot-starter-logging"
+    implementation "org.springframework.boot:spring-boot-starter-validation"
+    implementation "org.springframework.boot:spring-boot-starter-undertow"
+
+    // Plugin dependencies that the plugin itself pulls in as developmentOnly
+    // (they won't transitively appear, so we need them here too)
+    implementation "org.grails.plugins:spring-security-core:${grailsSpringSecurityVersion}"
+    implementation "com.k_int.okapi:grails-okapi:${grailsOkapiVersion}"
+    implementation "com.k_int.grails:web-toolkit-ce:${webToolkitVersion}"
+    implementation "org.json:json:${jsonJavaVersion}"
+    implementation "org.codehaus.janino:janino:${janinoVersion}"
+
+    implementation ('org.grails.plugins:database-migration:4.2.1') {
+        exclude group: 'org.liquibase', module: 'liquibase-core'
+    }
+    implementation 'org.liquibase:liquibase-core:4.19.0'
+
+    // DB
+    runtimeOnly "org.postgresql:postgresql:${postgresVersion}"
+
+    // Testing
+    testImplementation "io.micronaut:micronaut-inject-groovy"
+    testImplementation "org.grails:grails-gorm-testing-support"
+    testImplementation "org.grails:grails-web-testing-support"
+    testImplementation "org.spockframework:spock-core"
+    testImplementation 'io.github.http-builder-ng:http-builder-ng-core:1.0.4'
+
+}
+
+bootJar.enabled = false
+
+sourceSets {
+    integrationTest {
+        resources {
+            srcDir 'grails-app/migrations'
+        }
+    }
+}
+
+tasks.withType(Test) {
+    useJUnitPlatform()
+}

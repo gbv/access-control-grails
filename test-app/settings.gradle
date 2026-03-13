@@ -1,0 +1,5 @@
+rootProject.name = 'test-app'
+
+// Include the plugin itself as part of the project.
+// The inverse is NOT true, so that the plugin build does not include the test app
+includeBuild('../')

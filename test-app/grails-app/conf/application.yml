@@ -1,0 +1,92 @@
+info:
+  app:
+    version: "1.0.0"
+
+grails:
+  profile: web
+  codegen:
+    defaultPackage: test.app
+  mime:
+    disable:
+      accept:
+        header:
+          userAgents:
+            - Gecko
+            - WebKit
+            - Presto
+            - Trident
+    types:
+      all: '*/*'
+      atom: application/atom+xml
+      css: text/css
+      csv: text/csv
+      form: application/x-www-form-urlencoded
+      html:
+        - text/html
+        - application/xhtml+xml
+      js: text/javascript
+      json:
+        - application/json
+        - text/json
+      multipartForm: multipart/form-data
+      rss: application/rss+xml
+      text: text/plain
+      xml:
+        - text/xml
+        - application/xml
+
+  gorm:
+    multiTenancy:
+      mode: SCHEMA
+      tenantResolverClass: com.k_int.okapi.OkapiTenantResolver
+
+  plugin:
+    springsecurity:
+      providerNames:
+        - 'okapiAuthenticationProvider'
+      controllerAnnotations:
+        staticRules:
+          - pattern: '/**'
+            access:
+              - 'permitAll'
+      filterChain:
+        chainMap:
+          - pattern: '/**'
+            filters: 'JOINED_FILTERS,-securityContextPersistenceFilter,-rememberMeAuthenticationFilter,-basicAuthenticationFilter'
+    databasemigration:
+      changelogFileName: changelog.groovy
+
+dataSource:
+  pooled: true
+  jmxExport: false
+  dbCreate: none
+  driverClassName: org.postgresql.Driver
+  dialect: com.k_int.hibernate.dialects.postgres.KIPostgres94Dialect
+  username: "${db.username:folio}"
+  password: "${db.password:folio}"
+  url: "jdbc:postgresql://${db.host:localhost}:${db.port:5432}/${db.database:access_control_test}"
+  schemaHandler: com.k_int.okapi.OkapiSchemaHandler
+
+hibernate:
+  cache:
+    queries: false
+    use_second_level_cache: false
+    use_query_cache: false
+  allow_update_outside_transaction: true
+  enable_lazy_load_no_trans: true
+
+# Disable acquisition units for tests — no FOLIO to call
+accesscontrol:
+  acqunits:
+    enabled: false
+
+environments:
+  test:
+    dataSource:
+      url: "jdbc:postgresql://${db.host:localhost}:${db.port:5432}/${db.database:access_control_test}"
+  development:
+    dataSource:
+      url: "jdbc:postgresql://${db.host:localhost}:${db.port:5432}/${db.database:access_control_dev}"
+  production:
+    dataSource:
+      url: "jdbc:postgresql://${db.host:localhost}:${db.port:5432}/${db.database:access_control}"
