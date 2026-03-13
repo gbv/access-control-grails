@@ -179,7 +179,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
     )
 
     // Save ourselves some processing if possible
-    RestrictionTreeMap filteredMap = policyControlledManager.getFilteredRestrictionTreeMap(restrictions);
+    RestrictionTreeMap filteredMap = policyControlledManager.getFilteredRestrictionTreeMap(restrictions)
 
     // Is this the right pattern?
     EnrichedRestrictionTreeMap enrichedRestrictionTreeMap = policyEngine.enrichRestrictionTreeMap(
@@ -241,7 +241,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
     AccessPolicyEntity.withSession { Session sess ->
       // Handle OWNER logic
 
-      Collection<PolicyRestriction> invalidRestrictions = restrictions.findAll(pr -> !getCanAccessValidPolicyRestrictions().contains(pr));
+      Collection<PolicyRestriction> invalidRestrictions = restrictions.findAll(pr -> !getCanAccessValidPolicyRestrictions().contains(pr))
 
       if (invalidRestrictions.size() === 1) {
         throw new PolicyEngineException("Restriction: ${invalidRestrictions[0].toString()} is not accessible here", PolicyEngineException.INVALID_RESTRICTION)
@@ -268,10 +268,10 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
 
             // We have historically allowed both "owner": "the-owner-uuid" AND "owner": { "id": "the-owner-uuid" } so allow for either here
             if (rawOwnerValue instanceof String) {
-              resourceId = rawOwnerValue
+              ownerId = rawOwnerValue
             } else {
               String ownerIdField = policyControlledManager.getOwnerLevelMetadata(1).getResourceIdField()
-              resourceId = rawOwnerValue.get(ownerIdField)
+              ownerId = rawOwnerValue.get(ownerIdField)
             }
           } catch (JSONException jex) {
             throw new PolicyEngineException("Error attempting to resolve owner identifier from CREATE body", PolicyEngineException.GENERIC_ERROR, jex)
@@ -318,7 +318,7 @@ class AccessPolicyAwareController<T> extends PolicyEngineController<T> {
  * @return true if permitted.
  */
   protected boolean canAccess(PolicyRestriction pr) {
-    return canAccess(Collections.singletonList(pr)).get(pr);
+    return canAccess(Collections.singletonList(pr)).get(pr)
   }
 
 /**
